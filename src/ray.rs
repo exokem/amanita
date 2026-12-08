@@ -199,7 +199,7 @@ pub mod context {
 	impl AllowClipContext for RaylibDrawHandle<'_> {}
 	impl AllowClipContext for RaylibMode2D<'_, RaylibDrawHandle<'_>> {}
 	impl AllowClipContext for RaylibScissorMode<'_, RaylibDrawHandle<'_>> {}
-	impl <T> AllowClipContext for RaylibTextureMode<'_, T> {}
+	impl <T> AllowClipContext for RaylibTextureMode<'_, '_, T> {}
 
 	impl RenderContext for RaylibScissorMode<'_, RaylibDrawHandle<'_>> {
 		fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
