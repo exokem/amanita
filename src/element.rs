@@ -248,11 +248,8 @@ impl ElementSet {
 			let measure = measures[*element_index];
 
 			let clip_context = if let Some(&(clip_region, clip_offset)) = clip_map.get(element_index) {
-				if let Some(mut clipped_render_context) =render_context.clip_region(clip_region.x, clip_region.y, clip_region.w, clip_region.h) {
-					Element::render_element(element, clip_offset, &measure, input_context, &mut clipped_render_context);
-				} else {
-					panic!("Unsupported clipping depth")
-				}
+				let mut clipped_render_context =render_context.clip_region(clip_region.x, clip_region.y, clip_region.w, clip_region.h);
+				Element::render_element(element, clip_offset, &measure, input_context, &mut clipped_render_context);
 
 				Some((clip_region, clip_offset))
 			} else {

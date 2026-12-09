@@ -1,5 +1,8 @@
 
 use raylib::{color::Color, ffi::{BeginTextureMode, Rectangle, RenderTexture}, math::Vector2, prelude::{RaylibDraw, RaylibScissorModeExt, RaylibTextureModeExt}, texture::{RaylibRenderTexture2D, RenderTexture2D}};
+use raylib::consts::KeyboardKey;
+use raylib::prelude::{MouseButton, RaylibShader, RaylibShaderModeExt};
+use raylib::shaders::Shader;
 
 mod ray;
 
@@ -20,8 +23,14 @@ mod layout;
 #[allow(unused)]
 mod element;
 
+#[allow(unused)]
+mod shader;
+
 use crate::{element::Element, layout::{Alignment, Flex, Layout, Spacing}, ray::context::{RayInputContext, RayViewContext}, style::{Border, Font, Padding, SidedSize, Style}, tag::Tag, vec2::Vec2i, vld::{InputContext, RenderContext}};
 use crate::element::{ElementSet, ElementState};
+use crate::shader::opengl::{GlShaderProvider, RenderShader};
+use crate::shader::template::ShaderTemplateProvider;
+use crate::shader::vignette::VignetteShader;
 use crate::vld::MeasureContext;
 
 #[derive(Debug, Clone, Copy)]
@@ -114,15 +123,43 @@ fn main() {
 
 	set.sort();
 
+	let mut ox = 0;
+	let mut oy = 0;
+	let mut ow = 600;
+	let mut oh = 400;
+
+	let mut vignette = VignetteShader::new(&mut ray);
+	// let mut shader = ray.load_vignette_shader();
+	// shader.set_offset(100, 100);
     while !ray.handle.window_should_close() {
         let w = ray.handle.get_screen_width();
         let h = ray.handle.get_screen_height();
+
+		let scroll = input.scroll_delta();
+
+		ow = ow + (10 * scroll.x as i32);
+		oh = oh + (5 * scroll.y as i32);
+
+		let cursor_delta = input.cursor_delta();
+
+		if input.button_status(MouseButton::MOUSE_BUTTON_LEFT).down {
+			ox = ox + cursor_delta.x as i32;
+			oy = oy + cursor_delta.y as i32;
+		}
+
+		vignette.set_region(ox, oy, ow, oh, h);
+
         let mut d = ray.handle.begin_drawing(&ray.thread);
         {
             d.clear_background(Color::RAYWHITE);
-            let _ = RenderBox {x: 10, y: 10, w: w - 20, h: h - 20};
-
 			set.process_frame(None, &input, &d.get_font_default(), &mut d);
+			let mut r = d.clip_region(ox, oy, ow, oh);
+			{
+				let mut s = vignette.apply(&mut r);
+				{
+					s.fill_rect(ox, oy, ow, oh, Color::RED);
+				}
+			}
 
 			// Element::render(&ui.root, None, &input, &d.get_font_default(), &mut d, );
 			// Element::update(&mut ui.root, &input, &d.get_font_default());

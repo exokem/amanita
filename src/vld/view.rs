@@ -1,4 +1,6 @@
 use raylib::{color::Color, math::Vector2};
+use crate::ray::context::RayViewContext;
+use crate::shader::opengl::GlShader;
 
 #[allow(dead_code)]
 pub trait CameraContext {
@@ -28,7 +30,9 @@ pub trait RenderContext {
 
 	fn fill_text(&mut self, x: i32, y: i32, text: &str, size: i32, color: impl Into<Color>);
 
-	fn clip_region(&mut self, x: i32, y: i32, w: i32, h: i32) -> Option<impl RenderContext>;
+	fn clip_region(&mut self, x: i32, y: i32, w: i32, h: i32) -> impl RenderContext;
+
+	fn apply_shader(&mut self, shader: &mut GlShader) -> impl RenderContext;
 }
 
 #[allow(dead_code)]

@@ -1,7 +1,7 @@
 pub mod context {
 	use raylib::{prelude::*};
-
-    use crate::vld::{CameraContext, InputContext, InputState, MeasureContext, RenderContext};
+	use crate::shader::opengl::GlShader;
+	use crate::vld::{CameraContext, InputContext, InputState, MeasureContext, RenderContext};
 
 	impl CameraContext for Camera2D {
 		fn position(&self) -> &Vector2 {
@@ -115,46 +115,10 @@ pub mod context {
 		}
 	}
 
-	impl RenderContext for RaylibDrawHandle<'_> {
-		fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
-			self.draw_rectangle(x, y, w, h, color.into());
-		}
-
-		fn outline_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
-			self.draw_rectangle_lines(x, y, w, h, color.into());
-		}
-		
-		fn fill_text(&mut self, x: i32, y: i32, text: &str, size: i32, color: impl Into<Color>) {
-			self.draw_text(text, x, y, size, color.into());
-		}
-		
-		fn clip_region(&mut self, x: i32, y: i32, w: i32, h: i32) -> Option<impl RenderContext> {
-			Some(self.begin_scissor_mode(x, y, w, h))
-		}
-	}
-
 	impl MeasureContext for RaylibDrawHandle<'_> {
 		
 		fn calculate_text_size(&self, text: &str, size: i32) -> (i32, i32) {
 			(self.measure_text(&text, size), size)
-		}
-	}
-
-	impl RenderContext for RaylibMode2D<'_, RaylibDrawHandle<'_>> {
-		fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
-			self.draw_rectangle(x, y, w, h, color.into());
-		}
-
-		fn outline_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
-			self.draw_rectangle_lines(x, y, w, h, color.into());
-		}
-		
-		fn fill_text(&mut self, x: i32, y: i32, text: &str, size: i32, color: impl Into<Color>) {
-			self.draw_text(text, x, y, size, color.into());
-		}
-		
-		fn clip_region(&mut self, x: i32, y: i32, w: i32, h: i32) -> Option<impl RenderContext> {
-			Some(self.begin_scissor_mode(x, y, w, h))
 		}
 	}
 
@@ -163,24 +127,6 @@ pub mod context {
 			(self.measure_text(&text, size), size)
 		}
 	}
-
-	// impl <T> RenderContext for RaylibTextureMode<'_, T> {
-	// 	fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
-	// 		self.draw_rectangle(x, y, w, h, color.into());
-	// 	}
-
-	// 	fn outline_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
-	// 		self.draw_rectangle_lines(x, y, w, h, color.into());
-	// 	}
-		
-	// 	fn fill_text(&mut self, x: i32, y: i32, text: &str, size: i32, color: impl Into<Color>) {
-	// 		self.draw_text(text, x, y, size, color.into());
-	// 	}
-		
-	// 	fn clip_region(&mut self, x: i32, y: i32, w: i32, h: i32) -> impl RenderContext {
-	// 		self.begin_scissor_mode(x, y, w, h)
-	// 	}
-	// }
 
 	impl MeasureContext for RaylibHandle {
 		fn calculate_text_size(&self, text: &str, size: i32) -> (i32, i32) {
@@ -201,7 +147,7 @@ pub mod context {
 	impl AllowClipContext for RaylibScissorMode<'_, RaylibDrawHandle<'_>> {}
 	impl <T> AllowClipContext for RaylibTextureMode<'_, '_, T> {}
 
-	impl RenderContext for RaylibScissorMode<'_, RaylibDrawHandle<'_>> {
+	impl<T: RaylibDraw> RenderContext for T {
 		fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
 			self.draw_rectangle(x, y, w, h, color.into());
 		}
@@ -209,67 +155,17 @@ pub mod context {
 		fn outline_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
 			self.draw_rectangle_lines(x, y, w, h, color.into());
 		}
-		
+
 		fn fill_text(&mut self, x: i32, y: i32, text: &str, size: i32, color: impl Into<Color>) {
 			self.draw_text(text, x, y, size, color.into());
 		}
-		
-		fn clip_region(&mut self, x: i32, y: i32, w: i32, h: i32) -> Option<impl RenderContext> {
-			Some(self.begin_scissor_mode(x, y, w, h))
-		}
-	}
 
-	impl <T> RenderContext for RaylibScissorMode<'_, RaylibMode2D<'_, T>> {
-		fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
-			self.draw_rectangle(x, y, w, h, color.into());
+		fn clip_region(&mut self, x: i32, y: i32, w: i32, h: i32) -> impl RenderContext {
+			self.begin_scissor_mode(x, y, w, h)
 		}
 
-		fn outline_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
-			self.draw_rectangle_lines(x, y, w, h, color.into());
-		}
-		
-		fn fill_text(&mut self, x: i32, y: i32, text: &str, size: i32, color: impl Into<Color>) {
-			self.draw_text(text, x, y, size, color.into());
-		}
-		
-		fn clip_region(&mut self, x: i32, y: i32, w: i32, h: i32) -> Option<impl RenderContext> {
-			Some(self.begin_scissor_mode(x, y, w, h))
-		}
-	}
-
-	impl <T> RenderContext for RaylibScissorMode<'_, RaylibScissorMode<'_, RaylibMode2D<'_, T>>> {
-		fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
-			self.draw_rectangle(x, y, w, h, color.into());
-		}
-
-		fn outline_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
-			self.draw_rectangle_lines(x, y, w, h, color.into());
-		}
-		
-		fn fill_text(&mut self, x: i32, y: i32, text: &str, size: i32, color: impl Into<Color>) {
-			self.draw_text(text, x, y, size, color.into());
-		}
-		
-		fn clip_region(&mut self, x: i32, y: i32, w: i32, h: i32) -> Option<impl RenderContext> {
-			None::<RaylibDrawHandle<'_>>
-		}
-	}
-
-	impl RenderContext for RaylibScissorMode<'_, RaylibScissorMode<'_, RaylibDrawHandle<'_>>> {
-		fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
-			self.draw_rectangle(x, y, w, h, color.into());
-		}
-
-		fn outline_rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: impl Into<Color>) {
-			self.draw_rectangle_lines(x, y, w, h, color.into());
-		}
-		
-		fn fill_text(&mut self, x: i32, y: i32, text: &str, size: i32, color: impl Into<Color>) {
-			self.draw_text(text, x, y, size, color.into());
-		}
-		
-		fn clip_region(&mut self, x: i32, y: i32, w: i32, h: i32) -> Option<impl RenderContext> {
-			None::<RaylibDrawHandle<'_>>
+		fn apply_shader(&mut self, shader: &mut GlShader) -> impl RenderContext {
+			self.begin_shader_mode(&mut shader.handle)
 		}
 	}
 
