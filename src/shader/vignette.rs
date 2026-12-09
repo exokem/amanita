@@ -6,6 +6,7 @@ use crate::vld::RenderContext;
 pub struct VignetteShader
 {
     pub shader: GlShader,
+    pub color: Color,
     max_opacity_loc: i32,
     spread_loc: i32,
 }
@@ -36,6 +37,7 @@ impl VignetteShader {
 
         let mut shader = VignetteShader {
             shader,
+            color: Color::BLACK,
             max_opacity_loc,
             spread_loc,
         };
@@ -58,8 +60,12 @@ impl VignetteShader {
 impl RenderShader for VignetteShader
 {
     fn apply(&mut self, context: &mut impl RenderContext) -> impl RenderContext {
+        let x = self.shader.offset.0;
+        let y = self.shader.offset.1;
+        let w = self.shader.resolution.0;
+        let h = self.shader.resolution.1;
         let mut c = self.shader.apply(context);
-        // c.fill_rect(ox, oy, ow, oh, Color::RED);
+        c.fill_rect(x, y, w, h, self.color);
         c
     }
 

@@ -129,8 +129,7 @@ fn main() {
 	let mut oh = 400;
 
 	let mut vignette = VignetteShader::new(&mut ray);
-	// let mut shader = ray.load_vignette_shader();
-	// shader.set_offset(100, 100);
+
     while !ray.handle.window_should_close() {
         let w = ray.handle.get_screen_width();
         let h = ray.handle.get_screen_height();
@@ -147,18 +146,15 @@ fn main() {
 			oy = oy + cursor_delta.y as i32;
 		}
 
-		vignette.set_region(ox, oy, ow, oh, h);
-
         let mut d = ray.handle.begin_drawing(&ray.thread);
         {
             d.clear_background(Color::RAYWHITE);
 			set.process_frame(None, &input, &d.get_font_default(), &mut d);
+
 			let mut r = d.clip_region(ox, oy, ow, oh);
 			{
-				let mut s = vignette.apply(&mut r);
-				{
-					s.fill_rect(ox, oy, ow, oh, Color::RED);
-				}
+				vignette.set_region(ox, oy, ow, oh, h);
+				vignette.apply(&mut r);
 			}
 
 			// Element::render(&ui.root, None, &input, &d.get_font_default(), &mut d, );
