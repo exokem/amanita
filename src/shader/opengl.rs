@@ -12,6 +12,7 @@ pub trait RenderShader {
     fn set_region(&mut self, x: i32, y: i32, w: i32, h: i32, window_height: i32);
 }
 
+#[derive(Debug)]
 pub struct GlShader {
     pub handle: Shader,
     pub(super) resolution: (i32, i32),

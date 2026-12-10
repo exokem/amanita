@@ -8,6 +8,8 @@ pub enum Tag {
 	Label {text: String, font: Font},
 
 	Button {},
+
+	Vignette {}
 }
 
 pub type Button = Tag;
@@ -20,6 +22,6 @@ pub type Label = Tag;
 
 impl Label {
 	pub fn new(text: String, font: Font) -> Label {
-		Tag::Label {text: text, font: font}
+		Tag::Label {text, font }
 	}
 }

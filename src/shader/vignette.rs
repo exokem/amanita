@@ -3,6 +3,7 @@ use raylib::prelude::RaylibShader;
 use crate::shader::opengl::{GlShader, GlShaderProvider, RenderShader};
 use crate::vld::RenderContext;
 
+#[derive(Debug)]
 pub struct VignetteShader
 {
     pub shader: GlShader,

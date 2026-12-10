@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use raylib::color::Color;
 
 use crate::{layout::{Alignment, FlexDirection, Layout, Spacing}, style::{Border, Padding, Style}, tag::Tag, vec2::Vec2i, vld::{InputContext, MeasureContext, RenderContext}, RenderBox};
+use crate::shader::opengl::{GlShaderProvider, RenderShader};
+use crate::shader::vignette::VignetteShader;
 use crate::style::Font;
 
 static ELEMENT_COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -25,14 +27,18 @@ pub struct Element {
 #[derive(Debug)]
 pub enum ElementState {
 	Scroll { offset_y: f32 },
+	Vignette { shader: VignetteShader },
 	None,
 }
 
 impl ElementState {
-	pub fn update(&mut self, input: &impl InputContext) {
+	pub fn update(&mut self, input: &impl InputContext, measure_context: &impl MeasureContext) {
 		match self {
 			Self::Scroll { offset_y } => {
 				*offset_y += input.scroll_delta().y;
+			},
+			Self::Vignette { shader } => {
+				// *shader.set_region()
 			}
 			_ => {}
 		}
@@ -93,9 +99,13 @@ impl ElementSet {
 		&self.elements[0]
 	}
 
+	fn next_index() -> usize {
+		ELEMENT_COUNTER.fetch_add(1, Ordering::Relaxed)
+	}
+
 	pub fn new_frame(&mut self, layout: Layout, style: Style, mut sub_elements: impl FnMut(&mut ElementSet) -> Vec<usize>) -> usize {
 		let e = Element {
-			index: ELEMENT_COUNTER.fetch_add(1, Ordering::Relaxed),
+			index: Self::next_index(),
 			tag: Tag::Frame,
 			state: ElementState::None,
 			layout,
@@ -111,7 +121,7 @@ impl ElementSet {
 
 	pub fn new_scroll_frame(&mut self, style: Style, mut body: impl FnMut(&mut ElementSet) -> usize) -> usize {
 		let mut e = Element {
-			index: ELEMENT_COUNTER.fetch_add(1, Ordering::Relaxed),
+			index: Self::next_index(),
 			tag: Tag::Frame,
 			state: ElementState::Scroll { offset_y: 0.0 },
 			layout: Layout::Scroll,
@@ -128,12 +138,32 @@ impl ElementSet {
 	// TODO: font should be a style property most likely
 	pub fn new_label(&mut self, text: String, font: Font, style: Style) -> usize {
 		let e = Element {
-			index: ELEMENT_COUNTER.fetch_add(1, Ordering::Relaxed),
+			index: Self::next_index(),
 			tag: Tag::Label {text, font},
 			state: ElementState::None,
 			layout: Layout::Sequential,
 			elements: vec![],
 			style,
+		};
+
+		let index = e.index;
+		self.elements.push(e);
+
+		index
+	}
+
+	pub fn new_vignette(&mut self, glsl: &mut impl GlShaderProvider, layout: Layout, style: Style, mut sub_elements: impl FnMut(&mut ElementSet) -> Vec<usize>) -> usize {
+		let shader = VignetteShader::new(glsl);
+
+		let e = Element {
+			index: Self::next_index(),
+			tag: Tag::Vignette {},
+			state: ElementState::Vignette {
+				shader,
+			},
+			layout,
+			elements: sub_elements(self),
+			style
 		};
 
 		let index = e.index;
@@ -236,18 +266,24 @@ impl ElementSet {
 		}
 	}
 
-	fn render(&self, offset: Option<Vec2i>, measures: &Vec<ElementMeasure>, input_context: &impl InputContext, render_context: &mut impl RenderContext) {
+	fn render(&mut self, offset: Option<Vec2i>, measures: &Vec<ElementMeasure>, input_context: &impl InputContext, render_context: &mut impl RenderContext, window_height: i32) {
 
 		let offset = offset.unwrap_or(Vec2i::zero());
 
 		// Bind element index to clip box and render offset
 		let mut clip_map: HashMap<usize, (RenderBox, Vec2i)> = HashMap::new();
 
-		for element_index in &self.render_order {
-			let element = &self[*element_index];
-			let measure = measures[*element_index];
+		let mut i = 0;
 
-			let clip_context = if let Some(&(clip_region, clip_offset)) = clip_map.get(element_index) {
+		// Immutable element base render
+		while i < self.render_order.len() {
+			let element_index = self.render_order[i];
+			i = i + 1;
+
+			let element: &Element = &self[element_index];
+			let measure = measures[element_index];
+
+			let clip_context = if let Some(&(clip_region, clip_offset)) = clip_map.get(&element_index) {
 				let mut clipped_render_context =render_context.clip_region(clip_region.x, clip_region.y, clip_region.w, clip_region.h);
 				Element::render_element(element, clip_offset, &measure, input_context, &mut clipped_render_context);
 
@@ -296,9 +332,34 @@ impl ElementSet {
 				_ => {},
 			}
 		}
+
+		// Shader overlay rendering
+		// reversed render order so sub-elements render their shader overlays first (i think?)
+		// TODO: does it make sense to do this here, and in this order?
+		// I think this will make it weird for sub elements to have their own shaders if their parent also has one, but how else can we do overlays for an entire layer content?
+		i -= 1;
+		loop {
+			let element_index = self.render_order[i];
+
+			let element: &mut Element = &mut self[element_index];
+			let measure = measures[element_index];
+
+			if let Some(&(clip_region, clip_offset)) = clip_map.get(&element_index) {
+				let mut clipped_render_context =render_context.clip_region(clip_region.x, clip_region.y, clip_region.w, clip_region.h);
+				Element::render_shader_overlay(element, clip_offset, &measure, input_context, &mut clipped_render_context, window_height);
+			} else {
+				Element::render_shader_overlay(element, Vec2i::zero(), &measure, input_context, render_context, window_height);
+			};
+
+			if i == 0 {
+				break;
+			}
+
+			i -= 1;
+		}
 	}
 
-	pub fn process_frame(&mut self, offset: Option<Vec2i>, input_context: &impl InputContext, measure_context: &impl MeasureContext, render_context: &mut impl RenderContext) {
+	pub fn process_frame(&mut self, offset: Option<Vec2i>, input_context: &impl InputContext, measure_context: &impl MeasureContext, render_context: &mut impl RenderContext, window_height: i32) {
 		// 1. Update elements (reverse render order)
 		self.update(input_context, measure_context);
 
@@ -309,11 +370,12 @@ impl ElementSet {
 		self.arrange(&mut measures);
 
 		// 4. Render elements (render order)
-		self.render(offset, &measures, input_context, render_context);
+		self.render(offset, &measures, input_context, render_context, window_height);
 	}
 }
 
 impl Element {
+
 	fn render_element(element: &Element, offset: Vec2i, measure: &ElementMeasure, input: &impl InputContext, context: &mut impl RenderContext) {
 		context.outline_rect(measure.position.x + offset.x, measure.position.y + offset.y, measure.size.x, measure.size.y, Color::RED);
 
@@ -323,8 +385,18 @@ impl Element {
 		// context.outline_rect(measure.inner_box.x, measure.inner_box.y, measure.inner_box.w, measure.inner_box.h, Color::GREEN);
 	}
 
+	fn render_shader_overlay(element: &mut Element, offset: Vec2i, measure: &ElementMeasure, input: &impl InputContext, context: &mut impl RenderContext, window_height: i32) {
+		match &mut element.state {
+			ElementState::Vignette { shader } => {
+				shader.set_region(offset.x + measure.position.x, offset.y + measure.position.y, measure.size.x, measure.size.y, window_height);
+				shader.apply(context);
+			}
+			_ => {}
+		}
+	}
+
 	pub fn update(&mut self, input: &impl InputContext, measure_context: &impl MeasureContext) {
-		self.state.update(input);
+		self.state.update(input, measure_context);
 	}
 
     //<editor-fold desc="Measuring">

@@ -1,6 +1,7 @@
 
 use raylib::{color::Color, ffi::{BeginTextureMode, Rectangle, RenderTexture}, math::Vector2, prelude::{RaylibDraw, RaylibScissorModeExt, RaylibTextureModeExt}, texture::{RaylibRenderTexture2D, RenderTexture2D}};
 use raylib::consts::KeyboardKey;
+use raylib::ffi::CSSPalette;
 use raylib::prelude::{MouseButton, RaylibShader, RaylibShaderModeExt};
 use raylib::shaders::Shader;
 
@@ -111,6 +112,11 @@ fn main() {
 										s.new_label(String::from("two thousand"), Font { size: 48 }, Style::default().padding(Padding::new_uniform(3)).background(Color::YELLOW)),
 										s.new_label(String::from("balls"), Font { size: 48 }, Style::default().padding(Padding::new_uniform(3)).background(Color::ORANGE)),
 										s.new_label(String::from("two"), Font { size: 48 }, Style::default().padding(Padding::new_uniform(3)).background(Color::RED)),
+										s.new_vignette(&mut ray, Layout::Sequential, Style::default(), |s| {
+											vec![
+												s.new_label(String::from("aaaaaaa"), Font { size: 48 }, Style::default().padding(Padding::new_uniform(3)).background(Color::PURPLE)),
+											]
+										})
 									]
 								}
 							)
@@ -128,7 +134,7 @@ fn main() {
 	let mut ow = 600;
 	let mut oh = 400;
 
-	let mut vignette = VignetteShader::new(&mut ray);
+	// let mut vignette = VignetteShader::new(&mut ray);
 
     while !ray.handle.window_should_close() {
         let w = ray.handle.get_screen_width();
@@ -149,13 +155,13 @@ fn main() {
         let mut d = ray.handle.begin_drawing(&ray.thread);
         {
             d.clear_background(Color::RAYWHITE);
-			set.process_frame(None, &input, &d.get_font_default(), &mut d);
+			set.process_frame(None, &input, &d.get_font_default(), &mut d, h);
 
-			let mut r = d.clip_region(ox, oy, ow, oh);
-			{
-				vignette.set_region(ox, oy, ow, oh, h);
-				vignette.apply(&mut r);
-			}
+			// let mut r = d.clip_region(ox, oy, ow, oh);
+			// {
+			// 	vignette.set_region(ox, oy, ow, oh, h);
+			// 	vignette.apply(&mut r);
+			// }
 
 			// Element::render(&ui.root, None, &input, &d.get_font_default(), &mut d, );
 			// Element::update(&mut ui.root, &input, &d.get_font_default());
